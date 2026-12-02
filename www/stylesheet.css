@@ -1,0 +1,78 @@
+/* Dashboard colours */
+.main-header,
+.skin-blue .main-header .logo,
+.skin-blue .main-header .navbar {
+    background-color: #2F7F7B;
+}
+
+.skin-blue .left-side,
+.skin-blue .main-sidebar,
+.skin-blue .wrapper {
+    background-color: #c14f76;
+}
+
+.content-wrapper,
+.right-side,
+.nav-tabs-custom > .tab-content,
+.nav-tabs-custom > .nav-tabs {
+    background-color: #FFF8EE;
+}
+
+.nav-tabs-custom > .nav-tabs > li.active {
+    border-top-color: #c14f76;
+}
+
+/* Buttons */
+.btn-default {
+    background-color: #967100;
+    color: white;
+}
+
+/* Typography */
+body, h1, h2, h3, h4, h5, h6,
+.main-header .logo {
+    font-family: Nunito, Arial, sans-serif;
+}
+
+h1, h2, h3 {
+    color: #2F7F7B;
+    font-weight: 600;
+    margin-top: 15px;
+    margin-bottom: 10px;
+}
+
+h2 {
+    font-size: 20px;
+}
+
+h3 {
+    font-size: 17px;
+}
+
+/* Main header */
+.main-header .logo h1 {
+    font-size: 20px;
+    margin: 0;
+    line-height: 50px;
+    color: white;
+}
+
+/* Sidebar */
+.main-sidebar h2 {
+    font-size: 18px;
+    color: white;
+}
+
+.main-sidebar h3 {
+    font-size: 16px;
+    color: white;
+}
+
+/* Layout */
+.sidebar-content {
+    padding: 15px;
+}
+
+.content {
+    display: flow-root;
+}
