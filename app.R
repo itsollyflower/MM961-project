@@ -1,3 +1,4 @@
+# ------------- Packages and configuration --------------
 library(shiny)
 library(shinydashboard)
 library(tidyverse)
@@ -8,12 +9,15 @@ source("functions.R")
 library(nortest)
 library(shinya11y)
 
-#loading spinner settings
+# Configure loading spinners
 options(
   spinner.type = 7,
   spinner.color = "#2F7F7B",
   spinner.caption = "Calculating, please wait..."
 )
+
+
+# ------------ User interface ------------
 
 ui <- dashboardPage(
   title = "Residue Explorer - ThinTin Toy Traders",
@@ -48,10 +52,10 @@ ui <- dashboardPage(
       numericInput("single_threshold", "Single Result Threshold (µg):",
                    value = 140, min = 0, step = 1),
       
-      numericInput("run_length", "Consecutive Results Required:",
+      numericInput("run_length", "Run Length:",
                    value = 3, min = 1, step = 1),
       
-      numericInput("run_threshold", "Consecutive Result Threshold (µg):",
+      numericInput("run_threshold", "Run Threshold (µg):",
                    value = 70, min = 0, step = 1),
       tags$br(),
       tags$h3("Date Range"),
@@ -59,7 +63,9 @@ ui <- dashboardPage(
       )
   )),
   
-  dashboardBody(includeCSS("www/stylesheet.css"),
+  dashboardBody(
+    tags$script(HTML("document.documentElement.lang = 'en';")),
+    includeCSS("www/stylesheet.css"),
                 use_tota11y(),
                 fluidRow(
     tabBox(
@@ -67,55 +73,31 @@ ui <- dashboardPage(
       
       tabPanel("Residue Investigation",
                h2("Residue Investigation"),
-               h3("Residue over Time"),
-               uiOutput("tabA_summary"),
-               p("Select one or more points on the plot to view
-           their details in the investigation table below."),
-               girafeOutput("tabA_scatter")|> 
-                 withSpinner(),
-               h3("Investigation Table"),
-               p("This table displays the observations selected on the plot.
-   Select individual rows or use the selection buttons below."),
-               DTOutput("tabA_table") |> withSpinner(),
-               actionButton("select_all", "Select all rows"),
-               actionButton("deselect_all", "Deselect all rows"),
-               tags$br(),
-               p("Use the buttons below to exclude selected observations
-   from the statistical analysis or restore previously
-   excluded observations."),
-               actionButton("exclude", "Exclude selected results"),
-               actionButton("restore", "Restore selected results"),
-               p("Excluded observations remain visible on the plot but are omitted 
-                 from the statistical analysis. The original dataset is unchanged."),
-               textOutput("tabA_exclusion_summary")),
+               uiOutput("tabA_content")),
       
       tabPanel("Statistical Analysis",
                h2("Statistical Analysis"),
-               textOutput("tabB_exclusion_summary"),
-               h3("Zero Residue Count"),
-               uiOutput("tabB_summary1"),
-               br(),
-               h3("Positive Residue Density Plot"),
-               girafeOutput("tabB_plot")|> 
-                 withSpinner(),
-               br(),
-               h3("Anderson–Darling Normality Test"),
-               uiOutput("tabB_summary2")
+               uiOutput("tabB_content"))
                
       )
     )
-  )),
+  ),
 )
 
+
+# ---------------- Server ----------------
 server <- function(input, output, session) {
+  
+  # ---------------- Dataset selection and preparation ----------------
   # Store excluded row numbers
   excluded_rows <- reactiveVal(integer(0))
   
+  # Reset exclusions when dataset or product changes
   observeEvent(list(dataset(), input$product), {
     excluded_rows(integer(0))
   })
   
-  #choosing the dataset
+  # Load built-in or uploaded dataset
   dataset <- reactive({
     if (input$dataset == "site_a") {
       read.csv("data/thintin_site_A.csv", colClasses = c(date = "Date"))
@@ -127,7 +109,7 @@ server <- function(input, output, session) {
     }
   })
   
-  #setting the default start and end of the date selection
+  # Update date range and product choices when dataset changes
   observeEvent(dataset(), {
     date_min <- min(dataset()$date, na.rm = TRUE)
     date_max <- max(dataset()$date, na.rm = TRUE)
@@ -151,6 +133,7 @@ server <- function(input, output, session) {
     req(input$product %in% names(dataset()))
     
     data.frame(
+      # Preserve original row numbers before removing missing observations
       row_number = seq_len(nrow(dataset())),
       date = dataset()$date,
       residue = dataset()[[input$product]]
@@ -158,8 +141,9 @@ server <- function(input, output, session) {
       filter(!is.na(residue))
   })
   
-  # Flag results requiring investigation
-  flagged_data <- reactive({
+  # ---------------- Threshold validation and flagging -----------------  
+  # Validate investigation thresholds
+  valid_thresholds <- reactive({
     validate(
       need(isTRUE(input$single_threshold >= 0),
            "Enter a valid single threshold."),
@@ -169,6 +153,15 @@ server <- function(input, output, session) {
                     input$run_length %% 1 == 0),
            "Run length must be a positive whole number.")
     )
+    TRUE
+  })
+  
+  
+  # Flag observations before date filtering to preserve consecutive
+  # runs that extend beyond the selected date range
+  flagged_data <- reactive({
+    valid_thresholds()
+    
     product_data() |>
       arrange(date) |>
       mutate(
@@ -181,6 +174,7 @@ server <- function(input, output, session) {
       )
   })
   
+  # ----------------- Date filtering and observation selection -----------------
   # Filter dataset by selected date range
   filtered_data <- reactive({
     req(flagged_data(), input$date_range)
@@ -190,13 +184,15 @@ server <- function(input, output, session) {
              date <= input$date_range[2])
   })
   
-  # Dataset excluding removed observations
+  # Retain observations for statistical analysis
+  # Exclusions affect statistical analysis only, allowing all
+  # observations to remain visible on the investigation plot
   cleaned_data <- reactive({
     filtered_data() |>
       filter(!row_number %in% excluded_rows())
   })
   
-  # selected data in the data table
+  # Extract selected observations and assign investigation status
   selected_data <- reactive({
     filtered_data() |>
       filter(row_number %in% input$tabA_scatter_selected) |>
@@ -207,7 +203,7 @@ server <- function(input, output, session) {
       )
   })
   
-  #zeroes in the cleaned data
+  # Count retained observations with zero residue
   zeroes <- reactive(sum(cleaned_data()$residue==0))
   
   # to hide the other options if data set is not selected
@@ -216,11 +212,51 @@ server <- function(input, output, session) {
   })
   outputOptions(output, "data_ready", suspendWhenHidden = FALSE)
   
-  # tab A outputs
+  
+  # ---------------- Tab A: Residue Investigation ----------------
+  
+  # Display investigation content (only when thresholds are valid)
+  output$tabA_content <- renderUI({
+    valid_thresholds()
+    
+    tagList(
+      h3("Residue over Time"),
+      uiOutput("tabA_summary"),
+      p("Select one or more points on the plot to view
+       their details in the investigation table below."),
+      girafeOutput("tabA_scatter") |> withSpinner(),
+      
+      h3("Investigation Table"),
+      p("This table displays the observations selected on the plot.
+       Select individual rows or use the selection buttons below."),
+      DTOutput("tabA_table") |> withSpinner(),
+      actionButton("select_all", "Select all rows"),
+      actionButton("deselect_all", "Deselect all rows"),
+      tags$br(),
+      
+      p("Use the buttons below to exclude selected observations
+       from the statistical analysis or restore previously
+       excluded observations."),
+      actionButton("exclude", "Exclude selected results"),
+      actionButton("restore", "Restore selected results"),
+      
+      p("Excluded observations remain visible on the plot but are
+       omitted from the statistical analysis.
+       The original dataset is unchanged."),
+      textOutput("tabA_exclusion_summary")
+    )
+  })
+  
+  # Summarise current investigation thresholds
   output$tabA_summary <- renderUI({
-    p("Flagged values: Any single Residue value over ",tags$b(input$single_threshold),", or any ", 
-          tags$b(input$run_length), " or more consecutive Residue values over ", tags$b(input$run_threshold) )})
- 
+      p("Flagged values: Any single residue value over ",
+      tags$b(input$single_threshold),
+      ", or any ",
+      tags$b(input$run_length),
+      " or more consecutive residue values over ",
+      tags$b(input$run_threshold), ".")
+  })
+  
   #interactive scatter plot with colours from Okabe–Ito palette 
   output$tabA_scatter <- renderGirafe({
     validate(
@@ -248,7 +284,7 @@ server <- function(input, output, session) {
       ) +
       scale_colour_manual(
         name = "Investigation status",
-        values = c("FALSE" = "#009E73", "TRUE" = "#D55E00"),
+        values = c("FALSE" = "#008A63", "TRUE" = "#D55E00"),
         labels = c("FALSE" = "Not flagged", "TRUE" = "Flagged")
       ) +
       scale_shape_manual(
@@ -258,7 +294,14 @@ server <- function(input, output, session) {
       ) +
       labs(title = paste("Residue over time:", input$product),
            y = "Residue (µg per part)",
-           x = "Date")
+           x = "Date") +
+      theme(
+        text = element_text(colour = "#2F7F7B"),
+        axis.text = element_text(colour = "#2F7F7B"),
+        plot.background = element_rect(fill = "#FFFAF2", colour = NA),
+        legend.background = element_rect(fill = "#FFFAF2", colour = NA),
+        legend.key = element_rect(fill = "#FFFAF2", colour = NA)
+      )
     
     girafe(
       ggobj = p,
@@ -272,6 +315,10 @@ server <- function(input, output, session) {
         "and unflagged observations by circles."
       ),
       options = list(
+        opts_zoom(
+          min = 1,
+          max = 5
+        ),
         opts_selection(
           type = "multiple",
           css = "fill: #0072B2; stroke: #0072B2;"),
@@ -279,7 +326,7 @@ server <- function(input, output, session) {
         opts_hover(css = "stroke:#0072B2;stroke-width:2px;"),
         opts_hover_inv(css = "opacity:0.6;"),
         opts_tooltip(css = "background-color:#FFF8EE;
-                     color:black;
+                     color: #286F6B;
                      padding:8px;
                      border:1px solid #c14f76;
                      border-radius:4px;
@@ -287,12 +334,17 @@ server <- function(input, output, session) {
         opts_toolbar(
           saveaspng = TRUE,
           fixed = TRUE,
-          position = "topright"
+          position = "topright",
+          bg_color = "#FFF8EE",
+          icon_color = "#286F6B",
+          icon_hover_color = "#c14f76",
+          icon_active_color = "#c14f76"
         )
       )
     )
   })
   
+  # Display selected observations in the investigation table
   output$tabA_table <- renderDT({
     datatable(
       selected_data(),
@@ -308,6 +360,7 @@ server <- function(input, output, session) {
     )
   })
   
+  # ---------------- Observation exclusion and restoration ----------------
   # letting user select all from data table
   table_proxy <- dataTableProxy("tabA_table")
   
@@ -357,17 +410,36 @@ server <- function(input, output, session) {
     exclusion_summary()
   })
   
+  # ----------------- Tab B: Statistical Analysis -----------------
   
-  # tab B outputs
+  # Display statistical content (only when thresholds are valid)
+  output$tabB_content <- renderUI({
+    valid_thresholds()
+    
+    tagList(
+      textOutput("tabB_exclusion_summary"),
+      h3("Zero Residue Count"),
+      uiOutput("tabB_summary1"),
+      br(),
+      h3("Positive Residue Density Plot"),
+      girafeOutput("tabB_plot") |> withSpinner(),
+      br(),
+      h3("Anderson-Darling Normality Test"),
+      uiOutput("tabB_summary2")
+    )
+  })
+  
+  # Extract retained observations with positive residue
   positive_data <- reactive({
     cleaned_data() |>
       filter(residue > 0)
   })
   
+  # Display zero residue count
   output$tabB_summary1 <- renderUI({
     p("In the selected data, there are ", tags$b(zeroes())," results with exactly zero residue.")})
   
-  #Density plot with colours from Okabe–Ito palette 
+  # Plot density of retained positive residue observations
   output$tabB_plot <- renderGirafe({
     validate(
       need(nrow(positive_data()) >= 2,
@@ -376,10 +448,21 @@ server <- function(input, output, session) {
     
     q <- positive_data() |>
       ggplot(aes(x=residue)) +
-      geom_density(fill = "#2F7F7B", alpha = 0.5) +
+      geom_density(
+        fill = "#2F7F7B",
+        colour = "#c14f76",
+        alpha = 0.5
+      ) +
       labs(title = paste("Positive residue:", input$product),
            x = "Residue (µg per part)",
-           y = "Density")
+           y = "Density") +
+      theme(
+        text = element_text(colour = "#2F7F7B"),
+        axis.text = element_text(colour = "#2F7F7B"),
+        plot.background = element_rect(fill = "#FFFAF2", colour = NA),
+        legend.background = element_rect(fill = "#FFFAF2", colour = NA),
+        legend.key = element_rect(fill = "#FFFAF2", colour = NA)
+      )
     
     girafe(
       ggobj = q,
@@ -391,13 +474,18 @@ server <- function(input, output, session) {
         "Excluded observations and zero values are omitted."
       ),
       options = list(
-             opts_toolbar(
-               saveaspng = TRUE,
-               fixed = TRUE,
-               position = "topright"
-             )))
+        opts_toolbar(
+          saveaspng = TRUE,
+          fixed = TRUE,
+          position = "topright",
+          bg_color = "#FFF8EE",
+          icon_color = "#286F6B",
+          icon_hover_color = "#c14f76",
+          icon_active_color = "#c14f76"
+        )))
   })
   
+  # Calculate and display Anderson-Darling test p-value
   output$tabB_summary2 <- renderUI({
     values <- positive_data()$residue
     

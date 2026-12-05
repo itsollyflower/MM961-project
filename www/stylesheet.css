@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap');
+
 /* Dashboard colours */
 .main-header,
 .skin-blue .main-header .logo,
@@ -8,34 +10,63 @@
 .skin-blue .left-side,
 .skin-blue .main-sidebar,
 .skin-blue .wrapper {
-    background-color: #c14f76;
+    background-color: #C14F76;
 }
 
+/* Slightly lighter cream for accessible text contrast */
 .content-wrapper,
 .right-side,
 .nav-tabs-custom > .tab-content,
 .nav-tabs-custom > .nav-tabs {
-    background-color: #FFF8EE;
+    background-color: #FFFAF2;
 }
 
 .nav-tabs-custom > .nav-tabs > li.active {
-    border-top-color: #c14f76;
+    border-top-color: #C14F76;
 }
 
-/* Buttons */
+/* Button colours */
 .btn-default {
-    background-color: #967100;
+    background-color: #F2B705;
+    color: #174744;
+}
+
+.btn-default:focus {
+    background-color: #F2B705;
+    color: #174744;
+    outline: 3px solid #C14F76;
+    outline-offset: 2px;
+}
+
+.btn-default:hover,
+.btn-default:focus:hover {
+    background-color: #FFD04A;
+    color: #174744;
+    border-color: #967100;
+}
+
+.btn-default:active,
+.btn-default:active:hover,
+.btn-default:active:focus {
+    background-color: #C14F76;
     color: white;
+    border-color: #C14F76;
 }
 
 /* Typography */
 body, h1, h2, h3, h4, h5, h6,
 .main-header .logo {
     font-family: Nunito, Arial, sans-serif;
+    color: #2F7F7B;
+}
+
+.nav-tabs-custom > .nav-tabs > li.active:hover > a,
+.nav-tabs-custom > .nav-tabs > li.active > a {
+    background-color: #FFFAF2;
+    color: #2F7F7B;
 }
 
 h1, h2, h3 {
-    color: #2F7F7B;
     font-weight: 600;
     margin-top: 15px;
     margin-bottom: 10px;
@@ -47,6 +78,20 @@ h2 {
 
 h3 {
     font-size: 17px;
+}
+
+/* Input fields, tables and navigation */
+.form-control,
+.selectize-input,
+.selectize-dropdown,
+.dataTable,
+.nav-tabs-custom > .nav-tabs > li > a {
+    color: #2F7F7B;
+}
+
+/* Sidebar labels */
+.main-sidebar label {
+    color: white;
 }
 
 /* Main header */
